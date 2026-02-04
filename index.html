@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html dir="rtl" lang="fa">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>سیستم ثبت کشور</title>
+
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{
+    font-family:Tahoma,Arial;
+    background:linear-gradient(135deg,#667eea,#764ba2);
+    min-height:100vh;
+    padding:20px;
+}
+.container{
+    max-width:800px;
+    margin:auto;
+    background:#fff;
+    border-radius:20px;
+    padding:30px;
+    box-shadow:0 20px 40px rgba(0,0,0,.2)
+}
+h1{text-align:center;margin-bottom:30px}
+.section{background:#f8f9fa;padding:20px;border-radius:15px;margin-bottom:30px}
+.form-group{margin-bottom:15px}
+label{font-weight:bold;margin-bottom:5px;display:block}
+input{
+    width:100%;
+    padding:12px;
+    border-radius:8px;
+    border:1px solid #ccc;
+}
+button{
+    background:linear-gradient(135deg,#667eea,#764ba2);
+    color:#fff;
+    border:none;
+    padding:12px;
+    border-radius:8px;
+    width:100%;
+    cursor:pointer;
+    font-weight:bold;
+}
+.login-form,.admin-panel{display:none}
+.item{
+    background:#fff;
+    padding:15px;
+    border-radius:10px;
+    margin:10px 0;
+    display:flex;
+    justify-content:space-between;
+    box-shadow:0 3px 8px rgba(0,0,0,.1)
+}
+.approved{border-right:5px solid #27ae60}
+.actions button{width:auto;padding:6px 12px}
+</style>
+</head>
+
+<body>
+<div class="container">
+<h1>🌍 سیستم ثبت کشورها</h1>
+
+<div class="section">
+<h2>📝 ثبت کشور</h2>
+<form onsubmit="return submitCountry()">
+<div class="form-group">
+<label>نام کشور</label>
+<input id="country" required>
+</div>
+<button>ارسال</button>
+</form>
+</div>
+
+<div class="section">
+<h2>🛠️ پنل مدیریت</h2>
+<button onclick="toggleLogin()">ورود به پنل مدیریت</button>
+
+<div class="login-form" id="loginForm">
+<div class="form-group">
+<label>رمز مدیریت</label>
+<input type="password" id="password" placeholder="رمز را وارد کنید">
+</div>
+<button onclick="loginAdmin()">ورود</button>
+</div>
+
+<div class="admin-panel" id="adminPanel">
+<button style="background:#e74c3c" onclick="logoutAdmin()">خروج</button>
+<div id="countryList"></div>
+</div>
+</div>
+</div>
+
+<script>
+// ================== هش رمز 123456 ==================
+const ADMIN_PASSWORD_HASH =
+"8d969eef6ecad3c29a3a629280e686cf0c3f5d5a86aff3ca12020c923adc6c92";
+
+// ================== داده‌ها ==================
+let countries = JSON.parse(localStorage.getItem("countries")) || [];
+
+// ================== ثبت کشور ==================
+function submitCountry(){
+    const name=document.getElementById("country").value.trim();
+    if(!name)return false;
+
+    countries.push({
+        id:Date.now(),
+        name,
+        approved:false
+    });
+    localStorage.setItem("countries",JSON.stringify(countries));
+    document.getElementById("country").value="";
+    alert("کشور ثبت شد");
+    return false;
+}
+
+// ================== لاگین ==================
+function toggleLogin(){
+    const f=document.getElementById("loginForm");
+    f.style.display=f.style.display==="block"?"none":"block";
+}
+
+async function loginAdmin(){
+    const pass=document.getElementById("password").value;
+    if(!pass)return alert("رمز را وارد کنید");
+
+    const enc=new TextEncoder().encode(pass);
+    const buf=await crypto.subtle.digest("SHA-256",enc);
+    const hash=[...new Uint8Array(buf)]
+        .map(b=>b.toString(16).padStart(2,"0")).join("");
+
+    if(hash===ADMIN_PASSWORD_HASH){
+        document.getElementById("loginForm").style.display="none";
+        document.getElementById("adminPanel").style.display="block";
+        document.getElementById("password").value="";
+        renderCountries();
+    }else{
+        alert("رمز اشتباه است");
+    }
+}
+
+function logoutAdmin(){
+    document.getElementById("adminPanel").style.display="none";
+}
+
+// ================== مدیریت کشورها ==================
+function renderCountries(){
+    const list=document.getElementById("countryList");
+    list.innerHTML="";
+    countries.forEach(c=>{
+        const div=document.createElement("div");
+        div.className="item "+(c.approved?"approved":"");
+        div.innerHTML=`
+            <strong>${c.name}</strong>
+            <div class="actions">
+            ${!c.approved?`<button onclick="approve(${c.id})">تایید</button>`:""}
+            <button onclick="removeCountry(${c.id})">حذف</button>
+            </div>`;
+        list.appendChild(div);
+    });
+}
+
+function approve(id){
+    countries=countries.map(c=>c.id===id?{...c,approved:true}:c);
+    localStorage.setItem("countries",JSON.stringify(countries));
+    renderCountries();
+}
+
+function removeCountry(id){
+    countries=countries.filter(c=>c.id!==id);
+    localStorage.setItem("countries",JSON.stringify(countries));
+    renderCountries();
+}
+</script>
+</body>
+</html>
